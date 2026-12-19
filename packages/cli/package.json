@@ -1,0 +1,47 @@
+{
+  "name": "agent-ready",
+  "version": "0.1.0",
+  "description": "Can AI agents use your website? Runs a browser agent through sign-up, pricing and checkout flows and scores the site.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "agent-ready": "dist/bin.js"
+  },
+  "files": [
+    "dist/bin.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "esbuild src/bin.ts --bundle --platform=node --format=esm --target=node20 --external:playwright --external:@anthropic-ai/sdk --banner:js=\"#!/usr/bin/env node\" --outfile=dist/bin.js && chmod +x dist/bin.js",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
+    "playwright": "1.66.0"
+  },
+  "devDependencies": {
+    "@agentready/core": "0.1.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "ai",
+    "agents",
+    "accessibility",
+    "playwright",
+    "testing",
+    "lighthouse"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jaysomani/agent-ready.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/jaysomani/agent-ready#readme",
+  "bugs": {
+    "url": "https://github.com/jaysomani/agent-ready/issues"
+  },
+  "author": "Jayesh Somani"
+}

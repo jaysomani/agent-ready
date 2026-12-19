@@ -1,0 +1,21 @@
+{
+  "name": "@agentready/core",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "playwright": "1.66.0",
+    "@anthropic-ai/sdk": "^1.21.0"
+  }
+}

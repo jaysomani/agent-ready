@@ -1,0 +1,16 @@
+{
+  "name": "@agentready/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "build": "tsc -p tsconfig.json --noEmit",
+    "import": "tsx src/import.ts"
+  },
+  "dependencies": {
+    "@agentready/core": "0.1.0",
+    "@agentready/store": "0.1.0",
+    "playwright": "1.66.0"
+  }
+}

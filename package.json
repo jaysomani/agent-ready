@@ -1,0 +1,24 @@
+{
+  "name": "agent-readiness-tester",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/core",
+    "packages/store",
+    "packages/cli",
+    "apps/worker",
+    "apps/web"
+  ],
+  "scripts": {
+    "build": "npm run build -w packages/core -w packages/store -w packages/cli",
+    "e2e": "./scripts/e2e-docker.sh",
+    "test": "vitest run",
+    "fixtures": "node fixtures/serve.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}

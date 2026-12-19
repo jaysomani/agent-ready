@@ -1,0 +1,23 @@
+node_modules
+dist
+.output
+.nuxt
+.data
+artifacts
+.env
+.env.local-test
+*.log
+launch-results/*/replays
+launch-results-v1/*/replays
+launch-results-v2/*/replays
+launch-results-v3/*/replays
+.DS_Store
+*.docx
+agentready-report/
+agent-ready-report/
+appwrite-scan/
+
+# Personal and pre-launch material: keep out of the public repo
+TASKS.md
+launch/
+launch-results*/

@@ -1,0 +1,51 @@
+# Local stack: Postgres, S3 mock, web, worker. `docker compose up --build`
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: agentready, POSTGRES_PASSWORD: agentready, POSTGRES_DB: agentready }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "agentready"], interval: 2s, retries: 30 }
+
+  s3:
+    # S3 stand-in for local runs; production uses real S3.
+    image: adobe/s3mock:latest
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: agentready
+      initialBuckets: agentready
+
+  web:
+    build: { context: ., target: web }
+    ports: ["${WEB_PORT:-3000}:3000"]
+    env_file: [{ path: .env, required: false }]
+    environment: &shared
+      DATABASE_URL: postgres://agentready:agentready@postgres:5432/agentready
+      S3_BUCKET: agentready
+      S3_ENDPOINT: http://s3:9090
+      AWS_ACCESS_KEY_ID: agentready
+      AWS_SECRET_ACCESS_KEY: agentready
+      AWS_REGION: us-east-1
+      NUXT_PUBLIC_SITE_URL: ${SITE_URL:-http://localhost:3000}
+      NUXT_ADMIN_TOKEN: ${ADMIN_TOKEN:-change-me}
+      ALLOW_PRIVATE_URLS: ${ALLOW_PRIVATE_URLS:-false}
+      NUXT_FREE_SCANS_PER_DAY: ${NUXT_FREE_SCANS_PER_DAY:-5}
+    depends_on:
+      postgres: { condition: service_healthy }
+      s3: { condition: service_started }
+
+  worker:
+    build: { context: ., target: worker }
+    env_file: [{ path: .env, required: false }]
+    environment:
+      <<: *shared
+      PROVIDER: ${PROVIDER:-anthropic}
+      MODEL: ${MODEL:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ATTEMPTS: ${ATTEMPTS:-3}
+      CONCURRENCY: ${CONCURRENCY:-2}
+      BLOCK_PRIVATE_NETWORK: ${BLOCK_PRIVATE_NETWORK:-true}
+    depends_on:
+      postgres: { condition: service_healthy }
+      s3: { condition: service_started }
+
+volumes:
+  pgdata:

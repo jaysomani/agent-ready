@@ -1,0 +1,12 @@
+{
+  "name": "@agentready/store",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
+  "scripts": { "build": "tsc -p tsconfig.json" },
+  "dependencies": { "@agentready/core": "0.1.0", "@aws-sdk/client-s3": "^3.1190.0", "pg": "^8.23.1", "pg-boss": "^12.42.1" },
+  "devDependencies": { "@types/pg": "^8.11.0" }
+}

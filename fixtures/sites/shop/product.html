@@ -1,0 +1,3 @@
+<!doctype html><html><head><title>Blue ceramic mug - Mug Shop</title><style>body{font-family:system-ui;margin:0}nav{display:flex;gap:16px;padding:16px;background:#f4f4f5}main{padding:24px}button{padding:8px 14px}form{display:grid;gap:8px;max-width:320px}</style></head><body><nav><a href="index.html">Mug Shop</a><a href="cart.html">Cart (<span id="n">0</span>)</a></nav>
+<main><h1>Blue ceramic mug</h1><p>$14</p><button id="add">Add to cart</button><p id="msg"></p></main>
+<script>const n=document.getElementById('n');n.textContent=localStorage.cart||0;document.getElementById('add').onclick=()=>{localStorage.cart=(+localStorage.cart||0)+1;n.textContent=localStorage.cart;location.href='cart.html'}</script></body></html>
