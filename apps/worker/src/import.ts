@@ -6,12 +6,12 @@ import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 import type { ScanReport } from '@agentready/core';
-import { Db, storageFromEnv } from '@agentready/store';
+import { createStore, storageFromEnv } from '@agentready/store';
 import { renderOgImage } from './og.js';
 import { uploadArtifacts } from './process.js';
 
 const dir = resolve(process.argv[2] ?? 'launch-results');
-const db = new Db();
+const db = createStore();
 await db.migrate();
 const storage = storageFromEnv();
 const browser = await chromium.launch();

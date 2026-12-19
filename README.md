@@ -35,9 +35,9 @@ Each blocker in `report.json` carries the URL and a snippet of what triggered it
 
 ```
 apps/web      Nuxt site: URL input, live status, report pages, leaderboard, badge, OG images, waitlist, stats
-apps/worker   pg-boss worker that runs scans, uploads replays, renders OG images
+apps/worker   polls for queued scans, runs them, uploads replays, renders OG images
 packages/core runner, agent loop, providers, scoring (shared by CLI and worker)
-packages/store Postgres, queue, storage (local disk or S3), SSRF guard
+packages/store database (Appwrite TablesDB or Postgres), file storage (Appwrite, S3 or disk), SSRF guard
 packages/cli  the npm CLI (bundles core)
 fixtures      small test websites with known problems
 ```
@@ -49,10 +49,21 @@ cp .env.example .env    # set ANTHROPIC_API_KEY, ADMIN_TOKEN, SITE_URL
 docker compose up --build
 ```
 
+### On Appwrite (free plan)
+
+The web app runs on Appwrite Sites, data lives in TablesDB and files in Appwrite Storage. The worker needs a real browser, so it runs on your own server (for example a small EC2 box) and talks to Appwrite with an API key.
+
+1. Create a project and an API key with the scopes `databases.read`, `databases.write`, `tables.read`, `tables.write`, `columns.read`, `columns.write`, `indexes.read`, `indexes.write`, `rows.read`, `rows.write`, `buckets.read`, `buckets.write`, `files.read`, `files.write`.
+2. Create the database, tables and bucket: `APPWRITE_ENDPOINT=... APPWRITE_PROJECT_ID=... APPWRITE_API_KEY=... npm run appwrite:setup`
+3. Site: connect this repo in **Sites**, framework Nuxt, root directory `./`, install `npm ci`, build `npm run build && npm run build --workspace @agentready/web`, output `./apps/web/.output`, Node 22. Add the `APPWRITE_*` and `NUXT_*` variables below.
+4. Worker: on your server, set the same `APPWRITE_*` variables and run `npm run start -w apps/worker`.
+
+The worker checks for new scans every `POLL_SECONDS` (15 by default) so it stays inside the free plan's 500k reads a month. Run one worker per project.
+
 Load the hand-run launch results into the leaderboard:
 
 ```bash
-DATABASE_URL=... S3_BUCKET=... npm run import -w apps/worker -- ../../launch-results
+npm run import -w apps/worker -- ../../launch-results   # uses the same APPWRITE_* or DATABASE_URL settings
 ```
 
 Admin stats: `curl -H "Authorization: Bearer $ADMIN_TOKEN" $SITE_URL/api/admin/stats` (page views, scans, waitlist size, model cost per scan).
@@ -61,10 +72,13 @@ Admin stats: `curl -H "Authorization: Bearer $ADMIN_TOKEN" $SITE_URL/api/admin/s
 
 | Variable | Where | Default |
 |---|---|---|
-| `DATABASE_URL` | web, worker | required |
-| `S3_BUCKET`, `S3_ENDPOINT`, AWS credentials | web, worker | local disk under `.data/files` when unset |
+| `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `APPWRITE_API_KEY` | web, worker | when set, Appwrite is used instead of Postgres |
+| `APPWRITE_DATABASE_ID`, `APPWRITE_BUCKET_ID` | web, worker | `agentready`, `files` |
+| `DATABASE_URL` | web, worker | required without Appwrite |
+| `S3_BUCKET`, `S3_ENDPOINT`, AWS credentials | web, worker | Appwrite Storage, or local disk under `.data/files` |
 | `PROVIDER`, `MODEL`, `ANTHROPIC_API_KEY` | worker | `claude-cli` |
 | `ATTEMPTS`, `MAX_STEPS`, `CONCURRENCY` | worker | 3, 30, 2 |
+| `POLL_SECONDS`, `STALE_MINUTES` | worker | 15, 45 (a scan running longer is retried once, then failed) |
 | `BLOCK_PRIVATE_NETWORK` | worker | `true`: the browser cannot reach internal addresses |
 | `NUXT_PUBLIC_SITE_URL` | web | `http://localhost:3000` |
 | `NUXT_ADMIN_TOKEN` | web | empty: stats disabled |
@@ -81,7 +95,8 @@ Node 20 runs the core, CLI and worker; the Nuxt app needs Node 22+.
 npm install && npx playwright install chromium
 npm run build
 npm test                    # unit tests + scans of the fixture sites
-./scripts/e2e-docker.sh     # full stack in Docker: scan, report, S3 files, cache, rate limit, admin
+./scripts/e2e-docker.sh     # full stack in Docker: scan, report, files, cache, rate limit, admin
+E2E_BACKEND=appwrite ./scripts/e2e-docker.sh   # same, against the project in .env.appwrite
 ./scripts/run-launch-set.sh # scan the sites in scripts/launch-sites.txt into launch-results/
 ```
 

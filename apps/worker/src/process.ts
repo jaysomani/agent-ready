@@ -3,11 +3,11 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import type { Browser } from 'playwright';
 import { scanSite, TASKS, type Provider, type ScanReport } from '@agentready/core';
-import { contentTypeFor, type Db, type Storage } from '@agentready/store';
+import { contentTypeFor, type Storage, type Store } from '@agentready/store';
 import { renderOgImage } from './og.js';
 
 export interface WorkerDeps {
-  db: Db;
+  db: Store;
   storage: Storage;
   browser: Browser;
   provider: Provider;
@@ -19,7 +19,6 @@ export interface WorkerDeps {
 export async function processScan(scanId: string, d: WorkerDeps): Promise<void> {
   const scan = await d.db.getScan(scanId);
   if (!scan || scan.status === 'done') return;
-  await d.db.markRunning(scanId);
   const work = await mkdtemp(join(tmpdir(), `scan-${scanId}-`));
   let steps = 0;
   let lastWrite = 0;

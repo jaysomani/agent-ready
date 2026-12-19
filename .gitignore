@@ -6,6 +6,7 @@ dist
 artifacts
 .env
 .env.local-test
+.env.appwrite
 *.log
 launch-results/*/replays
 launch-results-v1/*/replays

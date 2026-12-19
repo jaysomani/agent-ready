@@ -1,5 +1,5 @@
 import { hostOf, normalizeUrl } from '@agentready/core';
-import { assertPublicUrl, enqueueScan } from '@agentready/store';
+import { assertPublicUrl } from '@agentready/store';
 
 export default defineEventHandler(async (event) => {
   const body = await readBody<{ url?: string }>(event);
@@ -26,7 +26,6 @@ export default defineEventHandler(async (event) => {
   }
 
   const scan = await db.createScan(url, hostOf(url), ipHash);
-  await enqueueScan(await useQueue(), scan.id);
   await db.track('scan_requested', null, { host: scan.host });
   setResponseStatus(event, 202);
   return { id: scan.id, status: scan.status, cached: false };

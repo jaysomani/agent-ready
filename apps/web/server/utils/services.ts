@@ -1,22 +1,15 @@
 import type { H3Event } from 'h3';
-import { Db, hashIp, startQueue, storageFromEnv, type ScanRow, type Storage } from '@agentready/store';
-import type { PgBoss } from 'pg-boss';
+import { createStore, hashIp, storageFromEnv, type ScanRow, type Storage, type Store } from '@agentready/store';
 
-let db: Db | undefined;
-let boss: Promise<PgBoss> | undefined;
+let db: Store | undefined;
 let storage: Storage | undefined;
 let migrated: Promise<void> | undefined;
 
-export async function useDb(): Promise<Db> {
-  db ??= new Db();
+export async function useDb(): Promise<Store> {
+  db ??= createStore();
   migrated ??= db.migrate();
   await migrated;
   return db;
-}
-
-export function useQueue(): Promise<PgBoss> {
-  boss ??= startQueue();
-  return boss;
 }
 
 export function useStorage2(): Storage {

@@ -42,6 +42,7 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ATTEMPTS: ${ATTEMPTS:-3}
       CONCURRENCY: ${CONCURRENCY:-2}
+      POLL_SECONDS: ${POLL_SECONDS:-3}
       BLOCK_PRIVATE_NETWORK: ${BLOCK_PRIVATE_NETWORK:-true}
     depends_on:
       postgres: { condition: service_healthy }

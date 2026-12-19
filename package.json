@@ -13,7 +13,8 @@
     "build": "npm run build -w packages/core -w packages/store -w packages/cli",
     "e2e": "./scripts/e2e-docker.sh",
     "test": "vitest run",
-    "fixtures": "node fixtures/serve.mjs"
+    "fixtures": "node fixtures/serve.mjs",
+    "appwrite:setup": "npm run appwrite:setup -w apps/worker --"
   },
   "devDependencies": {
     "@types/node": "^20.17.0",

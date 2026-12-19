@@ -1,23 +1,6 @@
 import pg from 'pg';
 import type { ScanReport } from '@agentready/core';
-
-export type ScanStatus = 'queued' | 'running' | 'done' | 'failed';
-
-export interface ScanRow {
-  id: string;
-  url: string;
-  host: string;
-  status: ScanStatus;
-  score: number | null;
-  report: ScanReport | null;
-  progress: { task?: string; attempt?: number; steps?: number; message?: string } | null;
-  error: string | null;
-  cost_usd: number | null;
-  og_key: string | null;
-  created_at: Date;
-  started_at: Date | null;
-  finished_at: Date | null;
-}
+import { urlVariants, type LeaderboardRow, type ScanRow, type Stats, type Store } from './types.js';
 
 const MIGRATIONS = [
   `CREATE TABLE IF NOT EXISTS scans (
@@ -52,14 +35,11 @@ const MIGRATIONS = [
     created_at timestamptz NOT NULL DEFAULT now()
   );
   CREATE INDEX IF NOT EXISTS events_kind_idx ON events (kind, created_at DESC);`,
+  `ALTER TABLE scans ADD COLUMN IF NOT EXISTS attempts int NOT NULL DEFAULT 0;
+  CREATE INDEX IF NOT EXISTS scans_status_idx ON scans (status, created_at);`,
 ];
 
-// "https://a.io/x" and "https://a.io/x/" are the same page for caching.
-function urlVariants(url: string): string[] {
-  return url.endsWith('/') ? [url, url.slice(0, -1)] : [url, `${url}/`];
-}
-
-export class Db {
+export class PgStore implements Store {
   pool: pg.Pool;
 
   constructor(connectionString = process.env.DATABASE_URL) {
@@ -117,8 +97,24 @@ export class Db {
     return Number(rows[0].n);
   }
 
-  async markRunning(id: string) {
-    await this.pool.query(`UPDATE scans SET status = 'running', started_at = now() WHERE id = $1`, [id]);
+  async claimNext(): Promise<ScanRow | null> {
+    const { rows } = await this.pool.query<ScanRow>(
+      `UPDATE scans SET status = 'running', started_at = now(), attempts = attempts + 1
+       WHERE id = (SELECT id FROM scans WHERE status = 'queued' ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+       RETURNING *`,
+    );
+    return rows[0] ?? null;
+  }
+
+  async requeueStale(minutes: number): Promise<number> {
+    const { rowCount } = await this.pool.query(
+      `UPDATE scans SET status = CASE WHEN attempts < 2 THEN 'queued' ELSE 'failed' END,
+         error = CASE WHEN attempts < 2 THEN error ELSE 'Worker stopped during the scan' END,
+         finished_at = CASE WHEN attempts < 2 THEN NULL ELSE now() END
+       WHERE status = 'running' AND started_at < now() - make_interval(mins => $1)`,
+      [minutes],
+    );
+    return rowCount ?? 0;
   }
 
   async setProgress(id: string, progress: ScanRow['progress']) {
@@ -136,7 +132,7 @@ export class Db {
     await this.pool.query(`UPDATE scans SET status = 'failed', error = $2, finished_at = now() WHERE id = $1`, [id, error.slice(0, 1000)]);
   }
 
-  async leaderboard(limit = 100): Promise<Pick<ScanRow, 'id' | 'host' | 'url' | 'score' | 'finished_at'>[]> {
+  async leaderboard(limit = 100): Promise<LeaderboardRow[]> {
     const { rows } = await this.pool.query(
       `SELECT DISTINCT ON (host) id, host, url, score, finished_at FROM scans WHERE status = 'done' ORDER BY host, finished_at DESC`,
     );
@@ -151,12 +147,12 @@ export class Db {
     await this.pool.query('INSERT INTO events (kind, path, meta) VALUES ($1, $2, $3)', [kind, path, meta]);
   }
 
-  async stats() {
+  async stats(): Promise<Stats> {
     const q = async (sql: string) => (await this.pool.query(sql)).rows;
     return {
       eventsLast7Days: await q(`SELECT kind, count(*)::int AS n FROM events WHERE created_at > now() - interval '7 days' GROUP BY kind ORDER BY n DESC`),
       scansByStatus: await q(`SELECT status, count(*)::int AS n FROM scans GROUP BY status`),
-      scansPerDay: await q(`SELECT date_trunc('day', created_at)::date AS day, count(*)::int AS n FROM scans GROUP BY 1 ORDER BY 1 DESC LIMIT 14`),
+      scansPerDay: await q(`SELECT to_char(date_trunc('day', created_at), 'YYYY-MM-DD') AS day, count(*)::int AS n FROM scans GROUP BY 1 ORDER BY 1 DESC LIMIT 14`),
       waitlist: (await q(`SELECT count(*)::int AS n FROM waitlist`))[0].n,
       modelCost: await q(`SELECT coalesce(sum(cost_usd),0)::float AS total, coalesce(avg(cost_usd),0)::float AS per_scan FROM scans WHERE status = 'done'`),
     };

@@ -3,6 +3,7 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, normalize } from 'node:path';
 import { Readable } from 'node:stream';
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { AppwriteStorage } from './appwrite.js';
 
 export interface Storage {
   put(key: string, file: string, contentType: string): Promise<void>;
@@ -59,6 +60,7 @@ export class S3Storage implements Storage {
 
 export function storageFromEnv(): Storage {
   if (process.env.S3_BUCKET) return new S3Storage(process.env.S3_BUCKET, process.env.S3_ENDPOINT || undefined);
+  if (process.env.APPWRITE_PROJECT_ID) return new AppwriteStorage();
   return new LocalStorage(process.env.STORAGE_DIR ?? join(process.cwd(), '.data', 'files'));
 }
 

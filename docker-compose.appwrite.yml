@@ -1,0 +1,15 @@
+# Overlay for running the stack against Appwrite instead of Postgres + S3:
+# docker compose -f docker-compose.yml -f docker-compose.appwrite.yml up
+x-appwrite: &appwrite
+  S3_BUCKET: ""
+  APPWRITE_ENDPOINT: ${APPWRITE_ENDPOINT:-https://cloud.appwrite.io/v1}
+  APPWRITE_PROJECT_ID: ${APPWRITE_PROJECT_ID:?set APPWRITE_PROJECT_ID}
+  APPWRITE_API_KEY: ${APPWRITE_API_KEY:?set APPWRITE_API_KEY}
+  APPWRITE_DATABASE_ID: ${APPWRITE_DATABASE_ID:-agentready}
+  APPWRITE_BUCKET_ID: ${APPWRITE_BUCKET_ID:-files}
+
+services:
+  web:
+    environment: *appwrite
+  worker:
+    environment: *appwrite
