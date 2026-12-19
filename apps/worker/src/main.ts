@@ -19,7 +19,7 @@ const deps = {
   blockPrivateNetwork: env.BLOCK_PRIVATE_NETWORK !== 'false',
 };
 const concurrency = Number(env.CONCURRENCY ?? 2);
-// Each empty poll costs one database read; on the Appwrite free plan 15s keeps that near 175k a month.
+// Each empty poll costs one database read on Appwrite, so don't poll too often.
 const pollMs = Number(env.POLL_SECONDS ?? 15) * 1000;
 const STALE_MINUTES = Number(env.STALE_MINUTES ?? 45);
 

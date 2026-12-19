@@ -11,12 +11,14 @@
     <footer>
       Scores come from a real browser agent attempting each task 3 times. Sign-up forms are never submitted.
       <NuxtLink to="/method">How scoring works</NuxtLink>
+      <div v-if="hostedBy.name" class="hosted">Hosted on <a :href="hostedBy.url || undefined" rel="noopener" target="_blank">{{ hostedBy.name }}</a></div>
     </footer>
   </div>
 </template>
 
 <script setup lang="ts">
-const repoUrl = useRuntimeConfig().public.repoUrl;
+const { repoUrl, hostedByName, hostedByUrl } = useRuntimeConfig().public;
+const hostedBy = { name: hostedByName, url: hostedByUrl };
 </script>
 
 <style>
@@ -31,6 +33,8 @@ header nav a { text-decoration: none; color: var(--muted); }
 .brand { display: flex; gap: 8px; align-items: center; font-weight: 700; text-decoration: none; }
 footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); margin-top: 64px; padding: 24px 0 40px; }
 footer a { margin-left: 6px; }
+footer .hosted { margin-top: 8px; }
+footer .hosted a { margin-left: 0; }
 h1 { font-size: 44px; line-height: 1.1; letter-spacing: -0.02em; margin: 48px 0 12px; }
 h2 { font-size: 22px; margin: 40px 0 12px; }
 .muted { color: var(--muted); }

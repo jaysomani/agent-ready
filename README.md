@@ -49,7 +49,7 @@ cp .env.example .env    # set ANTHROPIC_API_KEY, ADMIN_TOKEN, SITE_URL
 docker compose up --build
 ```
 
-### On Appwrite (free plan)
+### On Appwrite
 
 The web app runs on Appwrite Sites, data lives in TablesDB and files in Appwrite Storage. The worker needs a real browser, so it runs on your own server (for example a small EC2 box) and talks to Appwrite with an API key.
 
@@ -58,7 +58,7 @@ The web app runs on Appwrite Sites, data lives in TablesDB and files in Appwrite
 3. Site: connect this repo in **Sites**, framework Nuxt, root directory `./`, install `npm ci`, build `npm run build && npm run build --workspace @agentready/web`, output `./apps/web/.output`, Node 22. Add the `APPWRITE_*` and `NUXT_*` variables below.
 4. Worker: on your server, set the same `APPWRITE_*` variables and run `npm run start -w apps/worker`.
 
-The worker checks for new scans every `POLL_SECONDS` (15 by default) so it stays inside the free plan's 500k reads a month. Run one worker per project.
+Each empty check for new scans is one database read, so raise `POLL_SECONDS` if reads matter to you. Run one worker per project.
 
 Load the hand-run launch results into the leaderboard:
 
@@ -85,6 +85,7 @@ Admin stats: `curl -H "Authorization: Bearer $ADMIN_TOKEN" $SITE_URL/api/admin/s
 | `NUXT_FREE_SCANS_PER_DAY` | web | 5 per IP |
 | `NUXT_CACHE_HOURS` | web | 24 |
 | `NUXT_PUBLIC_REPO_URL` | web | empty: hides the GitHub link |
+| `NUXT_PUBLIC_HOSTED_BY_NAME`, `NUXT_PUBLIC_HOSTED_BY_URL` | web | empty: no "Hosted on" line in the footer |
 | `ALLOW_PRIVATE_URLS` | web | `false`; only for local tests |
 
 ## Development
