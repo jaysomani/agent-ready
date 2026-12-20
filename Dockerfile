@@ -1,5 +1,5 @@
 # Build everything once; the worker and web images take what they need.
-FROM mcr.microsoft.com/playwright:v1.66.0-noble AS build
+FROM mcr.microsoft.com/playwright:v1.66.1-noble AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/core/package.json packages/core/
@@ -12,7 +12,7 @@ COPY . .
 RUN npm run build && npm run build -w apps/web
 
 # Worker: runs Chromium, so it keeps the Playwright base image.
-FROM mcr.microsoft.com/playwright:v1.66.0-noble AS worker
+FROM mcr.microsoft.com/playwright:v1.66.1-noble AS worker
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app /app
