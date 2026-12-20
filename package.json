@@ -17,7 +17,7 @@
     "appwrite:setup": "npm run appwrite:setup -w apps/worker --"
   },
   "devDependencies": {
-    "@types/node": "^20.17.0",
+    "@types/node": "^26.6.12",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0",
     "vitest": "^2.1.0"
