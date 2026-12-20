@@ -1,8 +1,14 @@
 # Agent Ready
 
+[![CI](https://github.com/jaysomani/agent-ready/actions/workflows/ci.yml/badge.svg)](https://github.com/jaysomani/agent-ready/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/agent-ready)](https://www.npmjs.com/package/agent-ready)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/jaysomani/agent-ready/blob/main/LICENSE)
+
 Can AI agents actually use your website? Agent Ready sends a browser agent through three flows (find pricing, sign up, add to cart or start a trial) and gives the site a score out of 100, with the step where the agent got stuck and a replay of every failure.
 
 Sign-up and trial forms are filled but never submitted: every form post is blocked in the browser. Captchas and bot protection are reported as findings, never bypassed.
+
+![A report: the agent got past a full-screen cookie banner, which counts as a blocker](https://raw.githubusercontent.com/jaysomani/agent-ready/main/docs/report.png)
 
 ## Run it locally (CLI)
 
