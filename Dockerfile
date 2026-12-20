@@ -20,7 +20,7 @@ USER pwuser
 CMD ["npx", "tsx", "apps/worker/src/main.ts"]
 
 # Web: the Nuxt server bundle only.
-FROM node:22-slim AS web
+FROM node:25-slim AS web
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000
 COPY --from=build /app/apps/web/.output ./.output
