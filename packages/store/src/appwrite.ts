@@ -339,7 +339,21 @@ export async function setupAppwrite(config: AppwriteConfig, log: (m: string) => 
     }
   };
 
-  await ignoreConflict(`database ${databaseId}`, () => db.create({ databaseId, name: 'Agent Ready' }));
+  // At the plan's limit, creating one that exists fails with 403 instead of 409, so look first.
+  const createIfMissing = async (what: string, get: () => Promise<unknown>, create: () => Promise<unknown>) => {
+    try {
+      await get();
+    } catch (e) {
+      if (!isNotFound(e)) throw e;
+      await ignoreConflict(what, create);
+    }
+  };
+
+  await createIfMissing(
+    `database ${databaseId}`,
+    () => db.get({ databaseId }),
+    () => db.create({ databaseId, name: 'Agent Ready' }),
+  );
   for (const t of SCHEMA) {
     const tableId = t.id;
     await ignoreConflict(`table ${tableId}`, () => db.createTable({ databaseId, tableId, name: t.name, permissions: [], rowSecurity: false }));
@@ -370,7 +384,7 @@ export async function setupAppwrite(config: AppwriteConfig, log: (m: string) => 
       );
     }
   }
-  await ignoreConflict(`bucket ${config.bucketId}`, () =>
+  await createIfMissing(`bucket ${config.bucketId}`, () => storage.getBucket({ bucketId: config.bucketId }), () =>
     storage.createBucket({
       bucketId: config.bucketId,
       name: 'Agent Ready files',

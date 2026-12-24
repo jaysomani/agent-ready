@@ -2,8 +2,8 @@ import { contentTypeFor } from '@agentready/store';
 
 export default defineEventHandler(async (event) => {
   const key = getRouterParam(event, 'key') ?? '';
-  // Only scan artifacts are public.
-  if (!/^scans\/[0-9a-f-]{36}\/[\w./-]+$/.test(key) || key.includes('..')) throw createError({ statusCode: 404 });
+  // Only scan artifacts are public. Scan ids are UUIDs in Postgres and shorter in Appwrite.
+  if (!/^scans\/[\w-]{1,36}\/[\w./-]+$/.test(key) || key.includes('..')) throw createError({ statusCode: 404 });
   const file = await useStorage2().get(key);
   if (!file) throw createError({ statusCode: 404 });
   setHeader(event, 'content-type', contentTypeFor(key));
