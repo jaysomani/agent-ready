@@ -7,6 +7,14 @@ export default defineNuxtConfig({
     cacheHours: 24,
     public: { siteUrl: 'http://localhost:3000', siteName: 'Agent Ready', repoUrl: '', hostedByName: '', hostedByUrl: '' },
   },
-  nitro: { externals: { external: ['pg', 'node-appwrite', '@aws-sdk/client-s3', 'playwright'] } },
+  // Appwrite Sites ships the root node_modules instead of the one Nuxt puts in .output/server,
+  // so bundle Vue and the packages npm nests below other packages.
+  experimental: { externalVue: false },
+  nitro: {
+    externals: {
+      external: ['pg', 'node-appwrite', '@aws-sdk/client-s3', 'playwright'],
+      inline: ['unhead', '@unhead', 'vue-router'],
+    },
+  },
   app: { head: { htmlAttrs: { lang: 'en' }, link: [{ rel: 'icon', href: '/favicon.svg' }] } },
 });
