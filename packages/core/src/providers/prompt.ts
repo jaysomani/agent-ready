@@ -31,7 +31,7 @@ export function buildUserPrompt({ task, observation, history }: DecideInput): st
 URL: ${observation.url}
 TITLE: ${observation.title}
 
-PAGE TEXT (start):
+${observation.popup ? 'A pop-up covers the page and only its elements are listed. If it is what the goal needs, such as the sign-up form, use it. Otherwise close it.\n\n' : ''}PAGE TEXT (start):
 ${observation.text.slice(0, 1200)}
 
 ELEMENTS:

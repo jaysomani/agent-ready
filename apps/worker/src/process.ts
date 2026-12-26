@@ -55,12 +55,8 @@ export async function uploadArtifacts(scanId: string, report: ScanReport, storag
   for (const t of report.tasks) {
     for (const a of t.attempts) {
       const prefix = `scans/${scanId}/${a.task}-${a.attempt}`;
-      if (a.video) {
-        const key = `${prefix}.webm`;
-        // Only failures get a replay on the report page; skip uploading the rest to save storage.
-        if (!a.success) await storage.put(key, a.video, 'video/webm');
-        a.video = a.success ? undefined : key;
-      }
+      // Reports play the screenshots. Videos stay out: they are large and can show things the screenshots hide.
+      a.video = undefined;
       for (const s of a.steps) {
         if (!s.screenshot) continue;
         const key = `${prefix}/${basename(s.screenshot)}`;

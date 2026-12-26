@@ -123,8 +123,8 @@ export class PgStore implements Store {
 
   async finishScan(id: string, report: ScanReport, ogKey: string | null) {
     await this.pool.query(
-      `UPDATE scans SET status = 'done', report = $2, score = $3, cost_usd = $4, og_key = $5, finished_at = now(), progress = NULL WHERE id = $1`,
-      [id, report, report.score.total, report.costUsd, ogKey],
+      `UPDATE scans SET status = 'done', report = $2, score = $3, cost_usd = $4, og_key = $5, finished_at = $6, progress = NULL WHERE id = $1`,
+      [id, report, report.score.total, report.costUsd, ogKey, report.finishedAt],
     );
   }
 
