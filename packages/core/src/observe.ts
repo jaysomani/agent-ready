@@ -1,22 +1,32 @@
-import type { Page } from 'playwright';
-import type { Blocker, Observation, PageElement } from './types.js';
+import type { Frame, Page } from 'playwright';
+import type { Blocker, Observation, PageElement, SeenElement } from './types.js';
 
 const MAX_ELEMENTS = 80;
+const MAX_FRAME_ELEMENTS = 30;
 // The prompt uses only the start; verification needs prices further down the page.
 const MAX_TEXT = 20_000;
+const CAPTCHA_FRAME = /recaptcha|hcaptcha|turnstile|challenges\.cloudflare|captcha-delivery|datadome|perimeterx|px-captcha|arkoselabs|funcaptcha/;
 
 // Runs inside the page. Kept self-contained because Playwright serialises it.
-function collect(max: number): { elements: PageElement[]; text: string } {
+function collect({ max, firstId }: { max: number; firstId: number }): { elements: PageElement[]; text: string; popup: boolean } {
   const selector = 'a[href], button, input:not([type=hidden]), select, textarea, [role=button], [role=link], [role=tab], [role=menuitem], [role=checkbox], [onclick]';
+  const isFixed = (el: Element | null) => {
+    for (let e: Element | null = el; e; e = e.parentElement ?? ((e.getRootNode() as ShadowRoot).host || null)) {
+      if (getComputedStyle(e).position === 'fixed' || e.tagName === 'DIALOG') return true;
+    }
+    return false;
+  };
+  // A pop-up with a backdrop is on top everywhere: in the middle and in all four corners.
+  const popup = [[0.5, 0.5], [0.02, 0.04], [0.98, 0.04], [0.02, 0.96], [0.98, 0.96]].every(([x, y]) => isFixed(document.elementFromPoint(innerWidth * x, innerHeight * y)));
   const visible = (el: Element) => {
     const r = el.getBoundingClientRect();
-    if (r.width < 2 || r.height < 2) return false;
+    if (r.width < 2 || r.height < 2 || el.closest('[inert]')) return false;
     const s = getComputedStyle(el);
     if (s.visibility === 'hidden' || s.display === 'none' || Number(s.opacity) <= 0.05) return false;
     // Skip elements hidden under an overlay: the agent cannot click them either.
     const x = r.left + r.width / 2;
     const y = r.top + r.height / 2;
-    if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return true;
+    if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return !popup || isFixed(el);
     const root = el.getRootNode() as Document | ShadowRoot;
     const top = root.elementFromPoint(x, y);
     return !top || el === top || el.contains(top) || top.contains(el);
@@ -42,10 +52,15 @@ function collect(max: number): { elements: PageElement[]; text: string } {
   };
   all(document, '[data-ar-id]').forEach((el) => el.removeAttribute('data-ar-id'));
   const out: PageElement[] = [];
-  for (const el of all(document, selector)) {
-    if (out.length >= max) break;
-    if (!visible(el)) continue;
-    const id = out.length + 1;
+  // Long pages have more elements than fit: keep what is on screen first, like a pop-up at the end of the page.
+  const candidates = all(document, selector).filter(visible);
+  const onScreen = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
+  };
+  const kept = [...candidates.filter(onScreen), ...candidates.filter((el) => !onScreen(el))].slice(0, max);
+  for (const el of kept) {
+    const id = firstId + out.length;
     el.setAttribute('data-ar-id', String(id));
     const input = el as HTMLInputElement;
     out.push({
@@ -58,12 +73,105 @@ function collect(max: number): { elements: PageElement[]; text: string } {
       value: el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ? input.value.slice(0, 40) || undefined : undefined,
     });
   }
-  return { elements: out, text: (document.body?.innerText || '').replace(/\s+/g, ' ').trim() };
+  return { elements: out, text: (document.body?.innerText || '').replace(/\s+/g, ' ').trim(), popup };
+}
+
+// Block pages often print the visitor's network address. Reports are public, so it must never reach them.
+function hideAddresses() {
+  const address = /\b(?:\d{1,3}\.){3}\d{1,3}\b|\b(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}\b|\b(?:[0-9a-f]{1,4}:){2,6}:[0-9a-f:]*[0-9a-f]\b/gi;
+  const walk = (root: Node) => {
+    const nodes = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    for (let n: Node | null = nodes.currentNode; n; n = nodes.nextNode()) {
+      if (n instanceof Element && n.shadowRoot) walk(n.shadowRoot);
+      if (n.nodeType === Node.TEXT_NODE && n.nodeValue && n.nodeValue.search(address) >= 0) n.nodeValue = n.nodeValue.replace(address, '[address hidden]');
+    }
+  };
+  if (document.body) walk(document.body);
+}
+
+// Embedded frames a visitor can see and use, such as a sign-up form in a pop-up. Captchas are left alone.
+async function usableFrames(page: Page): Promise<{ frame: Frame; index: number }[]> {
+  const found = await Promise.all(
+    page.frames().map(async (frame, index) => {
+      if (frame.parentFrame() !== page.mainFrame() || CAPTCHA_FRAME.test(frame.url())) return null;
+      try {
+        const el = await frame.frameElement();
+        const usable = await el.evaluate((node) => {
+          const f = node as Element;
+          const r = f.getBoundingClientRect();
+          const x = r.left + r.width / 2;
+          const y = r.top + r.height / 2;
+          return r.width >= 120 && r.height >= 60 && document.elementFromPoint(x, y) === f;
+        });
+        return usable ? { frame, index } : null;
+      } catch {
+        return null; // The frame went away.
+      }
+    }),
+  );
+  return found.filter((f) => f !== null);
 }
 
 export async function observe(page: Page): Promise<Observation> {
-  const { elements, text } = await page.evaluate(collect, MAX_ELEMENTS);
-  return { url: page.url(), title: await page.title(), text: text.slice(0, MAX_TEXT), elements };
+  await Promise.all(page.frames().map((f) => f.evaluate(hideAddresses).catch(() => {})));
+  const main = await page.evaluate(collect, { max: MAX_ELEMENTS, firstId: 1 });
+  const elements = main.elements;
+  const texts = [main.text];
+  const frames: string[] = [];
+  for (const { frame, index } of await usableFrames(page)) {
+    const inner = await frame.evaluate(collect, { max: MAX_FRAME_ELEMENTS, firstId: elements.length + 1 }).catch(() => null);
+    if (!inner?.elements.length) continue;
+    elements.push(...inner.elements.map((e) => ({ ...e, frame: index })));
+    texts.push(inner.text);
+    frames.push(frame.url());
+  }
+  return { url: page.url(), title: await page.title(), text: texts.join(' ').slice(0, MAX_TEXT), elements, popup: main.popup, frames };
+}
+
+// Pages often rebuild their elements while the model is thinking. Maps each id the agent was given
+// to the same element in a fresh observation: same tag, label and link, in the same order.
+export function matchElements(before: PageElement[], now: PageElement[]): Map<number, PageElement> {
+  const byKey = new Map<string, PageElement[]>();
+  const key = (e: PageElement) => JSON.stringify([e.tag, e.type, e.name, e.href]);
+  for (const e of now) byKey.set(key(e), [...(byKey.get(key(e)) ?? []), e]);
+  const matches = new Map<number, PageElement>();
+  for (const e of before) {
+    const match = byKey.get(key(e))?.shift();
+    if (match) matches.set(e.id, match);
+  }
+  return matches;
+}
+
+function boxesIn(): Record<string, [number, number, number, number]> {
+  const found: Record<string, [number, number, number, number]> = {};
+  const walk = (root: Document | ShadowRoot) => {
+    for (const el of Array.from(root.querySelectorAll('*'))) {
+      if (el.shadowRoot) walk(el.shadowRoot);
+      const id = el.getAttribute('data-ar-id');
+      if (!id) continue;
+      const r = el.getBoundingClientRect();
+      if (r.bottom <= 0 || r.right <= 0 || r.top >= innerHeight || r.left >= innerWidth) continue;
+      found[id] = [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+    }
+  };
+  walk(document);
+  return found;
+}
+
+// Where the offered elements are right now. Call it next to the screenshot, before the agent acts.
+export async function locateSeen(page: Page, elements: PageElement[], live: Map<number, PageElement>): Promise<SeenElement[]> {
+  const boxes = await page.evaluate(boxesIn);
+  for (const index of new Set([...live.values()].flatMap((e) => e.frame ?? []))) {
+    const frame = page.frames()[index];
+    const at = await frame?.frameElement().then((el) => el.boundingBox()).catch(() => null);
+    if (!frame || !at) continue;
+    const inner = await frame.evaluate(boxesIn).catch(() => ({}) as ReturnType<typeof boxesIn>);
+    for (const [id, [x, y, w, h]] of Object.entries(inner)) boxes[id] = [Math.round(x + at.x), Math.round(y + at.y), w, h];
+  }
+  return elements.flatMap((e) => {
+    const box = boxes[live.get(e.id)?.id ?? 0];
+    return box ? [{ id: e.id, name: e.name, box }] : [];
+  });
 }
 
 function scan(): Blocker[] {

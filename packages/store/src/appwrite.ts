@@ -163,7 +163,8 @@ export class AppwriteStore implements Store {
   }
 
   async finishScan(id: string, report: ScanReport, ogKey: string | null) {
-    const finished_at = new Date().toISOString();
+    // The report's own time, so imported reports keep the day they were tested.
+    const finished_at = report.finishedAt;
     await this.update('scans', id, { status: 'done', report: JSON.stringify(report), score: report.score.total, cost_usd: report.costUsd, og_key: ogKey, finished_at, progress: null });
     await this.db.upsertRow({
       databaseId: this.dbId,

@@ -8,6 +8,8 @@ export interface PageElement {
   type?: string;
   href?: string;
   value?: string;
+  /** Index in page.frames() for elements inside an embedded frame. */
+  frame?: number;
 }
 
 export interface Observation {
@@ -15,6 +17,10 @@ export interface Observation {
   title: string;
   text: string;
   elements: PageElement[];
+  /** A pop-up covers the whole page, so only its own elements are listed. */
+  popup?: boolean;
+  /** Addresses of the embedded frames that were read. */
+  frames?: string[];
 }
 
 export type Action =
@@ -26,6 +32,13 @@ export type Action =
   | { kind: 'done'; reason: string }
   | { kind: 'give_up'; reason: string };
 
+// What the agent was offered on screen, with its place in the 1280x800 screenshot.
+export interface SeenElement {
+  id: number;
+  name: string;
+  box: [x: number, y: number, width: number, height: number];
+}
+
 export interface StepRecord {
   index: number;
   url: string;
@@ -33,6 +46,7 @@ export interface StepRecord {
   thought?: string;
   error?: string;
   screenshot?: string;
+  seen?: SeenElement[];
 }
 
 export type FailureReason =

@@ -5,6 +5,7 @@ export default defineNuxtConfig({
     adminToken: '',
     freeScansPerDay: 5,
     cacheHours: 24,
+    leaderboardHidden: '',
     public: { siteUrl: 'http://localhost:3000', siteName: 'Agent Ready', repoUrl: '', hostedByName: '', hostedByUrl: '' },
   },
   // Appwrite Sites ships the root node_modules instead of the one Nuxt puts in .output/server,

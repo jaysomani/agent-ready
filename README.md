@@ -90,6 +90,7 @@ Admin stats: `curl -H "Authorization: Bearer $ADMIN_TOKEN" $SITE_URL/api/admin/s
 | `NUXT_ADMIN_TOKEN` | web | empty: stats disabled |
 | `NUXT_FREE_SCANS_PER_DAY` | web | 5 per IP |
 | `NUXT_CACHE_HOURS` | web | 24 |
+| `NUXT_LEADERBOARD_HIDDEN` | web | empty; comma list of hosts to keep off the home page and leaderboard |
 | `NUXT_PUBLIC_REPO_URL` | web | empty: hides the GitHub link |
 | `NUXT_PUBLIC_HOSTED_BY_NAME`, `NUXT_PUBLIC_HOSTED_BY_URL` | web | empty: no "Hosted on" line in the footer |
 | `ALLOW_PRIVATE_URLS` | web | `false`; only for local tests |

@@ -4,9 +4,6 @@ linear.app
 figma.com
 slack.com
 github.com
-vercel.com
-netlify.com
-supabase.com
 airtable.com
 asana.com
 monday.com

@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Browser, Page } from 'playwright';
-import { detectBlockers, observe } from './observe.js';
+import { detectBlockers, locateSeen, matchElements, observe } from './observe.js';
 import { verifyTask } from './tasks.js';
 import { isPublicHost } from './url.js';
 import type { AttemptResult, Blocker, FailureReason, PageElement, Provider, StepRecord, TaskDefinition } from './types.js';
@@ -57,6 +57,16 @@ export async function runAttempt(o: AttemptOptions): Promise<AttemptOutcome> {
   try {
     await page.goto(o.url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
     await settle(page);
+    // A page that stays empty is usually a failed load, not something the agent should be scored on.
+    const isEmpty = async () => {
+      const first = await observe(page).catch(() => null);
+      return !!first && !first.elements.length && !first.text;
+    };
+    if (await isEmpty()) {
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: 30_000 });
+      await settle(page);
+      if (await isEmpty()) fail('navigation-error', 'The page stayed empty');
+    }
   } catch (e) {
     fail('navigation-error', (e as Error).message.split('\n')[0]);
   }
@@ -95,9 +105,11 @@ export async function runAttempt(o: AttemptOptions): Promise<AttemptOutcome> {
     }
     costUsd += decision.usage?.costUsd ?? 0;
     const step: StepRecord = { index: steps.length + 1, url: obs.url, action: decision.action, thought: decision.thought };
+    const live = matchElements(obs.elements, (await observe(page).catch(() => obs)).elements);
     if (dir) {
       step.screenshot = join(dir, `step-${String(step.index).padStart(2, '0')}.jpg`);
       await page.screenshot({ path: step.screenshot, type: 'jpeg', quality: 55 }).catch(() => (step.screenshot = undefined));
+      step.seen = await locateSeen(page, obs.elements, live).catch(() => undefined);
     }
     steps.push(step);
 
@@ -125,7 +137,7 @@ export async function runAttempt(o: AttemptOptions): Promise<AttemptOutcome> {
     }
 
     try {
-      await act(page, a, obs.elements, filled);
+      await act(page, a, obs.elements, live, filled);
       errorsInRow = 0;
     } catch (e) {
       step.error = (e as Error).message.split('\n')[0].slice(0, 200);
@@ -150,11 +162,15 @@ export async function runAttempt(o: AttemptOptions): Promise<AttemptOutcome> {
   };
 }
 
-async function act(page: Page, a: StepRecord['action'], elements: PageElement[], filled: Set<string>) {
+async function act(page: Page, a: StepRecord['action'], elements: PageElement[], live: Map<number, PageElement>, filled: Set<string>) {
   const target = (id: number) => {
     const el = elements.find((e) => e.id === id);
     if (!el) throw new Error(`No element with id ${id} on the page`);
-    return { el, loc: page.locator(`[data-ar-id="${id}"]`).first() };
+    const now = live.get(id);
+    if (!now) throw new Error(`"${el.name}" is no longer on the page`);
+    const root = now.frame === undefined ? page : page.frames()[now.frame];
+    if (!root) throw new Error(`"${el.name}" is no longer on the page`);
+    return { el, loc: root.locator(`[data-ar-id="${now.id}"]`).first() };
   };
   switch (a.kind) {
     case 'click': {
