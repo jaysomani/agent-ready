@@ -13,6 +13,6 @@
     "@agentready/core": "0.1.0",
     "@agentready/store": "0.1.0",
     "node-appwrite": "^33.1.0",
-    "playwright": "1.66.0"
+    "playwright": "1.66.1"
   }
 }
